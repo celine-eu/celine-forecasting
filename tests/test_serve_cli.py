@@ -20,6 +20,8 @@ def model_dir(tmp_path: Path, serve_card_dict: dict) -> Path:
     d = tmp_path / "model"
     d.mkdir()
     (d / "model_card.json").write_text(json.dumps(serve_card_dict))
+    (d / "config.json").write_text("{}")
+    (d / "model.safetensors").write_bytes(b"w")
     return d
 
 
@@ -196,3 +198,14 @@ def test_serve_golden_mismatch_exits_1(
     assert result.exit_code == 1
     assert "app" not in served
     assert "max abs diff" in result.output
+
+
+def test_serve_missing_model_files_refuses_cleanly(
+    model_dir: Path, served: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (model_dir / "model.safetensors").unlink()
+    monkeypatch.setenv("CHRONOS_TOKEN", "secret")
+    result = runner.invoke(app, ["serve", "--model-dir", str(model_dir)])
+    assert result.exit_code == 1
+    assert "app" not in served
+    assert "Refusing to start" in result.output
